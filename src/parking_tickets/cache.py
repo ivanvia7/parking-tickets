@@ -22,7 +22,13 @@ CREATE TABLE IF NOT EXISTS fetched_days (
 def open_cache(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)
-    conn.executescript(SCHEMA)
+    try:
+        conn.executescript(SCHEMA)
+    except sqlite3.DatabaseError as error:
+        conn.close()
+        if error.sqlite_errorname != "SQLITE_NOTADB":
+            raise
+        raise RuntimeError(f"{path} is not a parking-tickets cache: {error}") from error
     return conn
 
 

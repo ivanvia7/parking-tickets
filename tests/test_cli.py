@@ -1,3 +1,4 @@
+import sqlite3
 import subprocess
 from datetime import date
 
@@ -45,6 +46,25 @@ def test_portal_errors_become_one_line(run_cli, monkeypatch):
         "fetch", "--city", "nyc", "--since", "2025-06-03", "--until", "2025-06-03"
     )
     assert code == "error: nyc 2025-06-03: ReadTimeout from https://x after 3 tries"
+
+
+def test_corrupt_cache_becomes_one_line(run_cli, tmp_path):
+    bad = tmp_path / "bad.db"
+    bad.write_text("garbage\n")
+    code, _, _ = run_cli("stats", "--cache", str(bad))
+    assert (
+        code == f"error: {bad} is not a parking-tickets cache: file is not a database"
+    )
+
+
+def test_readonly_cache_keeps_its_sqlite_error(tmp_path):
+    from parking_tickets import cache
+
+    ro = tmp_path / "ro.db"
+    ro.touch()
+    ro.chmod(0o444)
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        cache.open_cache(ro)
 
 
 def test_code_bugs_keep_their_traceback(monkeypatch, tmp_path):
