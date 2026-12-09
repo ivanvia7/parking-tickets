@@ -62,3 +62,20 @@ def test_load_closes_its_cache(tmp_path, monkeypatch):
     api.load("la", "2025-06-03", "2025-06-03", cache_path=tmp_path / "c.db")
     with pytest.raises(sqlite3.ProgrammingError):
         opened[0].execute("SELECT 1")
+
+
+def test_stats_closes_its_cache(tmp_path, monkeypatch):
+    from parking_tickets import cli
+
+    path = tmp_path / "c.db"
+    api.cache.open_cache(path).close()
+    opened: list[sqlite3.Connection] = []
+    real_open = api.cache.open_cache
+    monkeypatch.setattr(
+        api.cache,
+        "open_cache",
+        lambda path: opened.append(real_open(path)) or opened[-1],
+    )
+    cli.main(["stats", "--cache", str(path)])
+    with pytest.raises(sqlite3.ProgrammingError):
+        opened[0].execute("SELECT 1")

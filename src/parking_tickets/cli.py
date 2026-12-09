@@ -1,4 +1,5 @@
 import argparse
+from contextlib import closing
 from datetime import date, timedelta
 from importlib.metadata import version
 from importlib.util import find_spec
@@ -47,16 +48,16 @@ def add_stats(commands: argparse._SubParsersAction) -> None:
 
 def run_fetch(args: argparse.Namespace) -> None:
     slugs = [s.strip() for s in args.city.split(",")]
-    conn = cache.open_cache(args.cache)
-    for slug in slugs:
-        rows, skipped = api.fetch(conn, slug, args.since, args.until)
-        print(f"{slug}: {rows} rows read, {len(skipped)} unreadable rows skipped")
-        if skipped:
-            print(f"  first skipped: {skipped[0][:300]}")
-    if args.out:
-        since, until = args.since.isoformat(), args.until.isoformat()
-        export.export(conn, slugs, since, until, args.out)
-        print(f"wrote {args.out}")
+    with closing(cache.open_cache(args.cache)) as conn:
+        for slug in slugs:
+            rows, skipped = api.fetch(conn, slug, args.since, args.until)
+            print(f"{slug}: {rows} rows read, {len(skipped)} unreadable rows skipped")
+            if skipped:
+                print(f"  first skipped: {skipped[0][:300]}")
+        if args.out:
+            since, until = args.since.isoformat(), args.until.isoformat()
+            export.export(conn, slugs, since, until, args.out)
+            print(f"wrote {args.out}")
 
 
 def check_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
@@ -109,7 +110,8 @@ def fetch_command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> 
 def stats_command(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     if not args.cache.is_file():
         parser.error(f"no cache at {args.cache}; run fetch first")
-    rows = cache.city_stats(cache.open_cache(args.cache))
+    with closing(cache.open_cache(args.cache)) as conn:
+        rows = cache.city_stats(conn)
     if not rows:
         print(f"{args.cache} holds no tickets")
     for row in rows:
