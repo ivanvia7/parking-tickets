@@ -26,7 +26,9 @@ def open_cache(path: Path) -> sqlite3.Connection:
         conn.executescript(SCHEMA)
     except sqlite3.DatabaseError as error:
         conn.close()
-        raise RuntimeError(f"{path} is not a parking-tickets cache: {error}") from None
+        if error.sqlite_errorname != "SQLITE_NOTADB":
+            raise
+        raise RuntimeError(f"{path} is not a parking-tickets cache: {error}") from error
     return conn
 
 
