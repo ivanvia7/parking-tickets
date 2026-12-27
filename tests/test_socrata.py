@@ -22,10 +22,16 @@ def test_read_pages_until_short_page(monkeypatch):
 
 
 @respx.mock
-def test_html_instead_of_json_names_the_url():
-    respx.get(URL).mock(return_value=httpx.Response(200, text="<html>down</html>"))
-    with pytest.raises(RuntimeError, match=r"not JSON from https://data.lacity.org"):
+def test_html_instead_of_json_names_the_url(monkeypatch):
+    monkeypatch.setattr("parking_tickets.portals.http.RETRY_SECONDS", 0)
+    route = respx.get(URL).mock(
+        return_value=httpx.Response(200, text="<html>down</html>")
+    )
+    with pytest.raises(
+        RuntimeError, match=r"not JSON from https://data.lacity.org.*5 tries"
+    ):
         list(socrata.read("data.lacity.org", "4f5p-udkv", "1=1"))
+    assert route.call_count == 5
 
 
 @respx.mock
