@@ -88,17 +88,19 @@ def get_json(url: str, params: dict[str, str], headers: dict[str, str]) -> Any:
                 ) from error
             time.sleep(RETRY_SECONDS * attempt)
         else:
-            if not is_busy(response) or attempt == ATTEMPTS:
-                break
+            if response.is_error:
+                if not is_busy(response) or attempt == ATTEMPTS:
+                    raise RuntimeError(
+                        f"{response.status_code} from {response.url}: {response.text[:300]}"
+                    )
+            else:
+                # A 200 can still carry a broken body: SF sent one on 2026-12-03.
+                try:
+                    return response.json()
+                except ValueError as error:
+                    if attempt == ATTEMPTS:
+                        raise RuntimeError(
+                            f"not JSON from {response.url} after {ATTEMPTS} tries: {response.text[:300]}"
+                        ) from error
             time.sleep(retry_delay(response, attempt))
         attempt += 1
-    if response.is_error:
-        raise RuntimeError(
-            f"{response.status_code} from {response.url}: {response.text[:300]}"
-        )
-    try:
-        return response.json()
-    except ValueError as error:
-        raise RuntimeError(
-            f"not JSON from {response.url}: {response.text[:300]}"
-        ) from error

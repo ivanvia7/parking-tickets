@@ -98,6 +98,19 @@ def test_busy_portal_is_retried(monkeypatch):
 
 
 @respx.mock
+def test_cut_off_json_is_retried(monkeypatch):
+    monkeypatch.setattr("parking_tickets.portals.http.RETRY_SECONDS", 0)
+    route = respx.get(URL).mock(
+        side_effect=[
+            httpx.Response(200, text='[{"count": "'),
+            httpx.Response(200, json=[{"count": "6"}]),
+        ]
+    )
+    assert get_json(URL, {}, {}) == [{"count": "6"}]
+    assert route.call_count == 2
+
+
+@respx.mock
 def test_full_carto_queue_is_retried(monkeypatch):
     monkeypatch.setattr("parking_tickets.portals.http.RETRY_SECONDS", 0)
     route = respx.get(URL).mock(
