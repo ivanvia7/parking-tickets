@@ -76,6 +76,11 @@ def fetch(
     fetched = 0
     skipped: list[str] = []
     todo = [day for day in days(since, until) if not cache.is_fetched(conn, slug, day)]
+    archive_url = cities.archive_url(city)
+    if todo and archive_url:
+        raise RuntimeError(
+            f"{slug}: the city no longer publishes this data; download it from {archive_url}"
+        )
     # NYC scans its whole table on every call, about 2 minutes a day, so a few
     # days are read at once; SQLite writes stay on this thread.
     pool = ThreadPoolExecutor(city.get("parallel_days", 1))

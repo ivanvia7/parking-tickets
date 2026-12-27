@@ -7,6 +7,8 @@ import httpx
 import pytest
 import respx
 
+from parking_tickets import cities
+
 ROOT = Path(__file__).parent.parent
 spec = importlib.util.spec_from_file_location(
     "publish", ROOT / "scripts" / "publish.py"
@@ -33,11 +35,17 @@ def test_year_spans_clip_first_and_last_year():
 
 def test_plan_respects_first_and_last_day():
     jobs = publish.plan()
-    phl = [j for j in jobs if j["city"] == "philadelphia"]
-    assert phl[0]["since"] == "2012-01-01" and phl[-1]["until"] == "2017-12-31"
+    assert {j["city"] for j in jobs} == set(cities.live_slugs())
     nyc = [j for j in jobs if j["city"] == "nyc"]
     assert nyc[0]["since"] == "2013-07-01"
     assert all(j["since"] <= j["until"] for j in jobs)
+
+
+def test_plan_stops_at_last_day(monkeypatch):
+    city = {"first_day": "2012-01-01", "last_day": "2013-06-30"}
+    monkeypatch.setattr(cities, "live_slugs", lambda: ["old"])
+    monkeypatch.setattr(cities, "load", lambda slug: city)
+    assert [j["until"] for j in publish.plan()] == ["2012-12-31", "2013-06-30"]
 
 
 @respx.mock

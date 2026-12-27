@@ -20,7 +20,7 @@ def web_city(slug: str) -> dict:
 
 
 def main() -> None:
-    data = {slug: web_city(slug) for slug in cities.slugs()}
+    data = {slug: web_city(slug) for slug in cities.live_slugs()}
     OUT.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
     print(f"{OUT}: {len(data)} cities")
 

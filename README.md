@@ -5,7 +5,7 @@ Built for reporters, researchers and residents who want to compare tickets by bl
 
 [![The web page: 132 tickets and $8,649 in fines in one Hollywood block over 30 days](docs/screenshot.png)](https://ivanvia7.github.io/parking-tickets/)
 
-Today: Los Angeles, New York City, Washington DC, San Francisco, Philadelphia, Oakland, Winnipeg, Syracuse, Buffalo and Everett WA, over 270 million tickets. See [CITIES.md](CITIES.md) for row counts, dates and source links.
+Today: Los Angeles, New York City, Washington DC, San Francisco, Oakland, Winnipeg, Syracuse, Buffalo and Everett WA read live, plus Philadelphia as saved files, over 270 million tickets. See [CITIES.md](CITIES.md) for row counts, dates and source links.
 
 ```
 $ parking-tickets fetch --city la,sf,nyc --since 2025-06-03 --until 2025-06-03
@@ -75,7 +75,7 @@ A seeded spot check reads 80 tickets, 8 per city, back from each portal by ticke
 - New York's data includes school-zone speed camera and red-light camera tickets (a third of NYC rows in June 2025); filter on `group`.
 - New York publishes no coordinates; `lat` and `lon` are empty there, `location` has house number and street.
 - San Francisco's data includes Muni fare evasion citations, group `transit_fare`.
-- Philadelphia publishes 2012 to 2017 only and has no violation code; its groups come from the description text.
+- Philadelphia removed its data in December 2026. Its tickets, 2012 to 2017, are saved in the [`data-2026-11` release](https://github.com/ivanvia7/parking-tickets/releases/tag/data-2026-11); `fetch` and the web page no longer read it. It has no violation code; its groups come from the description text.
 - Washington publishes about five weeks late, with coordinates rounded to about 100 m.
 - Syracuse starts in 2023: its 2007 to 2022 table has no coordinates. Its groups come from the description text.
 - The page offers no CSV for Washington and Syracuse; their servers return at most 1,000 to 2,000 rows a call.

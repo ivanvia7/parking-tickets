@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from parking_tickets import api, cache, export
+from parking_tickets import api, cache, cities, export
 from parking_tickets.schema import COLUMNS
 
 ARCGIS = "https://{host}/{path}/query"
@@ -229,7 +229,7 @@ def main() -> None:
         tempfile.TemporaryDirectory() as folder,
         closing(cache.open_cache(Path(folder) / "cache.db")) as conn,
     ):
-        for slug in sorted(CITIES):
+        for slug in sorted(set(CITIES) & set(cities.live_slugs())):
             rng = random.Random(f"{seed}-{slug}")
             day, tickets = busy_day(slug, rng, per_city, conn)
             ordered = sorted(tickets, key=lambda t: t["source_id"])

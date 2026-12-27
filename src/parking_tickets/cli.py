@@ -17,8 +17,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_fetch(commands)
     add_stats(commands)
     add_check_city(commands)
-    commands.add_parser("cities", help="list city slugs").set_defaults(
-        run=lambda parser, args: print("\n".join(cities.slugs()))
+    commands.add_parser("cities", help="list cities with a live portal").set_defaults(
+        run=lambda parser, args: print("\n".join(cities.live_slugs()))
     )
     return parser
 
@@ -95,6 +95,10 @@ def check_city_command(
 ) -> None:
     if args.slug not in cities.slugs():
         parser.error(f"unknown city {args.slug}; known: {', '.join(cities.slugs())}")
+    archive_url = cities.archive_url(cities.load(args.slug))
+    if archive_url:
+        print(f"archived {args.slug}: no live rows to check, files at {archive_url}")
+        return
     try:
         rows, skipped = check.check_city(args.slug)
     except RuntimeError as error:
