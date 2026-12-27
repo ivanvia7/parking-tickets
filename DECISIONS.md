@@ -84,3 +84,8 @@
 **Decided:** a city file may carry an `[archive]` table naming the release that holds its files; Philadelphia uses `data-2026-11`.
 **Why:** the city dropped `parking_violations` on 2026-12-10, which failed the daily check and would block every monthly release.
 **Rules out:** deleting that release, or removing the city file, which brings the city back if the table returns.
+
+## 2026-12-27 — A failed city is left out of the release
+**Decided:** the monthly release publishes every city whose years all built; a city with a missing year is left out whole and named in the notes.
+**Why:** one failed SF 2018 job of 127 cancelled the whole December 2026 release.
+**Rules out:** shipping a city with a year missing, which reads as a year without tickets.
