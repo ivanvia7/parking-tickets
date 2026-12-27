@@ -58,7 +58,8 @@ def test_cli_unknown_city_exits_2(run_cli):
 
 def test_cli_lists_cities(run_cli):
     code, out, _ = run_cli("cities")
-    assert code == 0 and out.split() == cities.slugs()
+    assert code == 0 and out.split() == cities.live_slugs()
+    assert "philadelphia" not in out
 
 
 def test_check_city_names_city_when_fiscal_year_is_missing(monkeypatch):

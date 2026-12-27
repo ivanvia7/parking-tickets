@@ -34,7 +34,7 @@ def year_spans(first: date, last: date) -> list[tuple[str, str]]:
 def plan() -> list[dict]:
     yesterday = date.today() - timedelta(days=1)
     jobs = []
-    for slug in cities.slugs():
+    for slug in cities.live_slugs():
         city = cities.load(slug)
         first = date.fromisoformat(city["first_day"])
         last = min(date.fromisoformat(city.get("last_day", "9999-12-31")), yesterday)

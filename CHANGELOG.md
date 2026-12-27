@@ -7,6 +7,8 @@
 - 41 older Winnipeg code spellings (`P06No Stop`, `01Meter Expired`, `M06-No Stop` and 38 more) now group like their current codes.
 
 ### Changed
+- Philadelphia is archived: the city removed its table on 2026-12-10. `fetch` and `check-city` point to the `data-2026-11` release, which holds all 9,412,858 tickets; the web page and new monthly releases leave the city out.
+- `parking-tickets cities` lists only cities with a live portal.
 - New York `violation_text` is the ticket's own description; the code table's wording fills in only when it is blank.
 
 ### Added

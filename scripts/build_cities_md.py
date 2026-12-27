@@ -14,7 +14,8 @@ OUT = Path(__file__).resolve().parent.parent / "CITIES.md"
 HEADER = """# Cities
 
 Built by `scripts/build_cities_md.py` from the files in `src/parking_tickets/cities/`.
-Rows and dates are counted live on each portal. Tickets dated in the future are left out;
+Rows and dates are counted live on each portal; an archived city keeps its last count
+and links to its saved files. Tickets dated in the future are left out;
 a few typo dates in the past (such as 1950) remain, so a first date can look too early.
 
 | City | Slug | Rows | First ticket | Last ticket | Source | Last check |
@@ -24,6 +25,13 @@ a few typo dates in the past (such as 1950) remain, so a first date can look too
 
 def city_line(slug: str, today: str) -> str:
     city = cities.load(slug)
+    archive_url = cities.archive_url(city)
+    if archive_url:
+        archive = city["archive"]
+        return (
+            f"| {city['name']} | `{slug}` | {archive['rows']:,} | {city['first_day']}"
+            f" | {city['last_day']} | [archived]({archive_url}) | {archive['last_check']} |"
+        )
     try:
         rows, first, last = PORTALS[city["portal"]].summary(city)
     except RuntimeError as error:

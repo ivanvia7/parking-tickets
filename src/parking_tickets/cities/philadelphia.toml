@@ -12,6 +12,12 @@ license = "check on portal page"
 first_day = "2012-01-01"
 last_day = "2017-12-31"
 
+# The city removed the table on 2026-12-10; this release holds every ticket it had.
+[archive]
+release = "data-2026-11"
+rows = 9_412_858
+last_check = "2026-11-05"
+
 [columns]  # our column = city column
 source_id = "anon_ticket_number"
 violation_text = "violation_desc"

@@ -79,3 +79,8 @@
 **Decided:** `BUS LANE VIOLATION` and `MTA B&T WORK ZONE SPEED CAM` get an empty fine too.
 **Why:** camera fines do not match the table: code 5 lists $250 but $50 and $150 were paid; code 90 lists $25 but summons 4510000005 paid $50.
 **Rules out:** a per-camera default amount.
+
+## 2026-12-27 — Philadelphia is archived, not deleted
+**Decided:** a city file may carry an `[archive]` table naming the release that holds its files; Philadelphia uses `data-2026-11`.
+**Why:** the city dropped `parking_violations` on 2026-12-10, which failed the daily check and would block every monthly release.
+**Rules out:** deleting that release, or removing the city file, which brings the city back if the table returns.
