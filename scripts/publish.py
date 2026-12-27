@@ -2,7 +2,9 @@
 
 plan                          JSON matrix of {city, since, until}, one per city-year
 build CITY SINCE UNTIL OUT    fetch the days into a fresh cache, write one file pair per year
-manifest OUT                  write OUT/MANIFEST.json; fail on a file GitHub would refuse
+manifest OUT PLAN NOTES       delete the files of cities with a missing year, write
+                              OUT/MANIFEST.json and the release notes; fail on a
+                              file GitHub would refuse. PLAN is a file with plan's JSON
 """
 
 import gzip
@@ -12,6 +14,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+from collections.abc import Iterable
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -22,6 +25,7 @@ from parking_tickets.export import sql_text
 
 # GitHub refuses release files of 2 GiB or more.
 MAX_FILE_BYTES = 2 * 1024**3
+SUFFIXES = (".parquet", ".csv.gz")
 
 
 def year_spans(first: date, last: date) -> list[tuple[str, str]]:
@@ -101,13 +105,43 @@ def file_entry(path: Path) -> dict:
     }
 
 
-def manifest(out: Path) -> Path:
-    files = sorted(p for p in out.iterdir() if p.name.endswith((".parquet", ".csv.gz")))
+def missing_years(out: Path, jobs: list[dict]) -> dict[str, list[str]]:
+    """Years per city whose build left no complete file pair."""
+    missing: dict[str, list[str]] = {}
+    for job in jobs:
+        year = job["since"][:4]
+        stem = f"{job['city']}-{year}"
+        if not all((out / f"{stem}{end}").exists() for end in SUFFIXES):
+            missing.setdefault(job["city"], []).append(year)
+    return missing
+
+
+def drop_cities(out: Path, slugs: Iterable[str]) -> None:
+    """A city with a hole would read as a year without tickets, so all its files go."""
+    for slug in slugs:
+        for path in out.glob(f"{slug}-[0-9][0-9][0-9][0-9].*"):
+            path.unlink()
+
+
+def release_notes(missing: dict[str, list[str]]) -> str:
+    notes = (
+        "Parking tickets per city and year. Row counts and SHA-256 in MANIFEST.json.\n"
+    )
+    if missing:
+        notes += "\nLeft out this month because some years could not be read:\n\n"
+        for slug, years in missing.items():
+            notes += f"- {cities.load(slug)['name']}: {', '.join(years)}\n"
+        notes += "\nLook for them in an earlier release.\n"
+    return notes
+
+
+def manifest(out: Path, missing: dict[str, list[str]]) -> Path:
+    files = sorted(p for p in out.iterdir() if p.name.endswith(SUFFIXES))
     if not files:
         raise SystemExit(f"no .parquet or .csv.gz files in {out}")
     entries = [file_entry(p) for p in files]
     path = out / "MANIFEST.json"
-    body = {"built": date.today().isoformat(), "files": entries}
+    body = {"built": date.today().isoformat(), "missing": missing, "files": entries}
     path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8")
     return path
 
@@ -118,8 +152,14 @@ def main() -> None:
         print(json.dumps(plan()))
     elif command == "build" and len(args) == 4:
         build(args[0], args[1], args[2], Path(args[3]))
-    elif command == "manifest" and len(args) == 1:
-        print(f"wrote {manifest(Path(args[0]))}")
+    elif command == "manifest" and len(args) == 3:
+        out, plan_file, notes = (Path(arg) for arg in args)
+        missing = missing_years(out, json.loads(plan_file.read_text(encoding="utf-8")))
+        drop_cities(out, missing)
+        print(f"wrote {manifest(out, missing)}")
+        notes.write_text(release_notes(missing), encoding="utf-8")
+        for slug, years in missing.items():
+            print(f"::warning::{slug} left out, missing {', '.join(years)}")
     else:
         raise SystemExit(__doc__)
 

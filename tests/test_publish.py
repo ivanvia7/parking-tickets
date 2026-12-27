@@ -52,7 +52,7 @@ def test_plan_stops_at_last_day(monkeypatch):
 def test_build_and_manifest_rows_match(tmp_path):
     respx.get(URL).mock(return_value=httpx.Response(200, json=FIXTURE))
     publish.build("la", "2025-06-03", "2025-06-03", tmp_path)
-    body = json.loads(publish.manifest(tmp_path).read_text())
+    body = json.loads(publish.manifest(tmp_path, {}).read_text())
     assert {f["file"] for f in body["files"]} == {"la-2025.parquet", "la-2025.csv.gz"}
     assert all(
         f["rows"] == len(FIXTURE) and len(f["sha256"]) == 64 for f in body["files"]
@@ -62,16 +62,57 @@ def test_build_and_manifest_rows_match(tmp_path):
 
 def test_manifest_of_empty_or_missing_dir_fails(tmp_path):
     with pytest.raises(SystemExit, match=r"no \.parquet"):
-        publish.manifest(tmp_path)
+        publish.manifest(tmp_path, {})
     with pytest.raises(FileNotFoundError):
-        publish.manifest(tmp_path / "none")
+        publish.manifest(tmp_path / "none", {})
 
 
 def test_manifest_refuses_a_file_too_big_for_github(tmp_path, monkeypatch):
     (tmp_path / "la-2025.parquet").write_bytes(b"x" * 10)
     monkeypatch.setattr(publish, "MAX_FILE_BYTES", 10)
     with pytest.raises(SystemExit, match="under 2 GiB"):
-        publish.manifest(tmp_path)
+        publish.manifest(tmp_path, {})
+
+
+def run_manifest(tmp_path, monkeypatch, jobs):
+    plan_file, notes = tmp_path / "plan.json", tmp_path / "notes.md"
+    plan_file.write_text(json.dumps(jobs))
+    args = ["publish.py", "manifest", str(tmp_path / "out"), str(plan_file), str(notes)]
+    monkeypatch.setattr("sys.argv", args)
+    publish.main()
+    body = json.loads((tmp_path / "out" / "MANIFEST.json").read_text())
+    return body, notes.read_text()
+
+
+@respx.mock
+def test_city_with_a_missing_year_is_left_out_and_named(tmp_path, monkeypatch):
+    respx.get(URL).mock(return_value=httpx.Response(200, json=FIXTURE))
+    out = tmp_path / "out"
+    publish.build("la", "2025-06-03", "2025-06-03", out)
+    # SF 2017 finished, SF 2018 failed, as in the December 2026 run.
+    for end in publish.SUFFIXES:
+        (out / f"sf-2017{end}").write_bytes(b"x")
+    jobs = [
+        {"city": "la", "since": "2025-06-03", "until": "2025-06-03"},
+        {"city": "sf", "since": "2017-01-01", "until": "2017-12-31"},
+        {"city": "sf", "since": "2018-01-01", "until": "2018-12-31"},
+    ]
+    body, notes = run_manifest(tmp_path, monkeypatch, jobs)
+    names = {"la-2025.parquet", "la-2025.csv.gz"}
+    assert {f["file"] for f in body["files"]} == names
+    assert {p.name for p in out.iterdir()} == names | {"MANIFEST.json"}
+    assert body["missing"] == {"sf": ["2018"]}
+    assert "- San Francisco: 2018" in notes
+
+    body, notes = run_manifest(tmp_path, monkeypatch, jobs[:1])
+    assert body["missing"] == {}
+    assert "Left out" not in notes
+
+
+def test_half_a_file_pair_counts_as_missing(tmp_path):
+    (tmp_path / "la-2025.parquet").write_bytes(b"x")
+    jobs = [{"city": "la", "since": "2025-01-01", "until": "2025-12-31"}]
+    assert publish.missing_years(tmp_path, jobs) == {"la": ["2025"]}
 
 
 def test_build_of_unknown_city_fails(tmp_path):

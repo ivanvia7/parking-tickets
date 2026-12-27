@@ -38,7 +38,9 @@ jobs:
           path: out/
           retention-days: 3
   release:
-    needs: build
+    needs: [plan, build]
+    # A failed build job leaves its city out; it does not stop the release.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -48,11 +50,14 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - run: uv run python scripts/publish.py manifest out
+      - env:
+          PLAN: ${{ needs.plan.outputs.jobs }}
+        run: |
+          printf '%s' "$PLAN" > plan.json
+          uv run python scripts/publish.py manifest out plan.json notes.md
       - name: Create the data-YYYY-MM release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="data-$(date -u +%Y-%m)"
-          gh release create "$tag" out/* --title "$tag" \
-            --notes "Parking tickets per city and year. Row counts and SHA-256 in MANIFEST.json."
+          gh release create "$tag" out/* --title "$tag" --notes-file notes.md
